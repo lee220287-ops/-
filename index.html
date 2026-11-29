@@ -98,11 +98,13 @@ function render(){
 function rDiary(){
   const md=pad(cur.m)+"-"+pad(cur.d);
   let o=`<section class="hero"><button class="nv" data-a="prev" aria-label="전날">‹</button><div class="hd"><div class="num">${cur.d}</div><div class="mo">${cur.m}월</div></div><button class="nv" data-a="next" aria-label="다음날">›</button></section><div class="row"><button class="pill" data-a="today">오늘로 이동</button></div>`;
-  for(let i=0;i<5;i++){
-    const y=S.start+i,dt=new Date(y,cur.m-1,cur.d);
+  const cy=now.getFullYear(),ys=[0,1,2,3,4].map(i=>S.start+i);
+  if(cy<S.start)ys.unshift(cy);else if(cy>S.start+4)ys.push(cy);
+  for(let i=0;i<ys.length;i++){
+    const y=ys[i],dt=new Date(y,cur.m-1,cur.d);
     if(dt.getMonth()!==cur.m-1){o+=`<div class="slot off">${y}년에는 이 날짜가 없어요</div>`;continue}
     const k=y+"-"+md;
-    o+=`<div class="slot${y===now.getFullYear()?" now":""}"><label for="t${i}"><b>${y}</b><small>${WD[dt.getDay()]}요일</small>${S.diary[k]?"<i>● 기록함</i>":""}</label><textarea id="t${i}" class="g" data-k="${k}" placeholder="이 날의 나는…">${h(S.diary[k]||"")}</textarea></div>`;
+    o+=`<div class="slot${y===now.getFullYear()?" now":""}"><label for="t${i}"><b>${y}</b><small>${WD[dt.getDay()]}요일${y<S.start||y>S.start+4?" · 올해":""}</small>${S.diary[k]?"<i>● 기록함</i>":""}</label><textarea id="t${i}" class="g" data-k="${k}" placeholder="이 날의 나는…">${h(S.diary[k]||"")}</textarea></div>`;
   }
   app.innerHTML=o;
 }
@@ -137,14 +139,14 @@ async function fillRecs(){
 }
 function rSet(){
   app.innerHTML=`<div class="box"><b>일기 시작 연도</b><input id="sy" type="number" value="${S.start}" min="2000" max="2100" style="margin-top:8px"><div class="note">5년치 칸이 이 연도부터 표시돼요.</div></div>
-  <div class="box"><b>✨ AI 도우미 (선택)</b><div class="note" style="margin:6px 0 8px">Anthropic API 키를 넣으면 예문·문법 설명과 글 첨삭을 쓸 수 있어요. 키는 이 폰에만 저장돼요.</div><input id="ky" type="password" placeholder="sk-ant-…" value="${h(S.key||"")}" autocomplete="off"></div>
+  <div class="box"><b>✨ AI 도우미 (선택)</b><div class="note" style="margin:6px 0 8px">키가 없으면 ✨ 버튼이 Claude로 연결돼요. Anthropic API 키를 넣으면 앱 안에서 바로 답을 받아요. 키는 이 폰에만 저장돼요.</div><input id="ky" type="password" placeholder="sk-ant-…" value="${h(S.key||"")}" autocomplete="off"></div>
   <div class="box"><b>백업·복원</b><div class="note" style="margin:6px 0 8px">일기·단어·글쓰기 기록의 백업이에요. 녹음 파일은 포함되지 않아요.</div><textarea id="bk" rows="5">${h(JSON.stringify({start:S.start,diary:S.diary,vocab:S.vocab,journal:S.journal}))}</textarea><div class="row" style="margin:0"><button class="pill" data-a="copy">복사</button><button class="pill fill" data-a="restore">불러오기</button></div><div class="note" id="msg" style="margin-top:8px"></div></div>
   <div class="box"><b>홈 화면에 추가</b><div class="note" style="margin-top:6px">Safari 아래쪽 공유 버튼 → 홈 화면에 추가를 누르면 앱처럼 열려요.</div></div>`;
 }
 const speak=t=>{try{const u=new SpeechSynthesisUtterance(t);u.lang=ld().v;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}};
 async function ask(p){
   const b=$("aib");if(!b)return;
-  if(!S.key){b.textContent="설정 탭에서 API 키를 먼저 넣어 주세요.";return}
+  if(!S.key){b.innerHTML='<a class="pill fill" style="display:inline-block;text-decoration:none" target="_blank" rel="noopener" href="https://claude.ai/new?q='+encodeURIComponent(p)+'">Claude에게 물어보기 ↗</a><div class="note" style="margin-top:6px">누르면 질문이 입력된 채로 Claude가 열려요. 답은 복사해서 예문 칸에 붙여넣어 저장하세요.</div>';return}
   b.textContent="생각 중…";
   try{
     const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":S.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:"claude-haiku-5-5",max_tokens:1000,messages:[{role:"user",content:p}]})});
